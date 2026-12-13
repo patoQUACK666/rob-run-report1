@@ -1,66 +1,441 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ROB RUN REPORT — Encontre seus momentos</title>
-<style>
-:root{--bg:#0b0d10;--panel:#12161b;--panel2:#181e25;--line:#29313a;--muted:#8e9aa7;--text:#edf2f6;--accent:#e64b3c;--accent2:#ff705d;--green:#55d68b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% -20%,#6b292322,transparent 55%),linear-gradient(135deg,transparent 60%,#e64b3c08)}
-.wrap{max-width:1180px;margin:auto;padding:0 26px;position:relative}
-header{height:76px;border-bottom:1px solid #ffffff12;background:#0b0d10eF}
-.nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:24px}
-.brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:1.2px;font-size:19px}
-.mark{width:34px;height:34px;border:2px solid var(--accent);display:grid;place-items:center;transform:skew(-9deg);color:var(--accent);font-size:17px;font-weight:1000}
-.brand span small{display:block;font-size:9px;letter-spacing:3.5px;color:var(--muted);margin-top:3px}
-.links{display:flex;gap:28px;align-items:center}.links a{color:#aab3bc;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:.5px}.links a.active,.links a:hover{color:#fff}
-.actions{display:flex;gap:10px}.btn{border:1px solid var(--line);background:#171c22;color:#e9edf1;padding:10px 15px;border-radius:4px;font-weight:800;font-size:11px;letter-spacing:.7px;text-decoration:none}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.hero{padding:76px 0 42px;text-align:center}.eyebrow{font-size:10px;letter-spacing:4px;color:var(--accent2);font-weight:900}.hero h1{font-size:clamp(34px,5vw,57px);letter-spacing:-1.8px;line-height:1.04;margin:17px 0 13px;font-weight:950}.hero h1 em{font-style:normal;color:var(--accent)}.hero p{color:var(--muted);font-size:14px;margin:0 auto 30px;max-width:590px;line-height:1.7}
-.searchbox{max-width:730px;margin:auto;display:flex;padding:6px;background:#151a20;border:1px solid #303943;border-radius:5px;box-shadow:0 18px 65px #0008}.searchbox input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;padding:14px 15px;font-size:14px}.searchbox input::placeholder{color:#74808c}.searchbox button{border:0;border-radius:3px;background:var(--accent);color:#fff;padding:0 25px;font-size:11px;font-weight:900;letter-spacing:1px;cursor:pointer}
-.platforms{display:flex;justify-content:center;gap:9px;margin-top:18px;flex-wrap:wrap}.tag{border:1px solid #303943;color:#9ca7b1;padding:7px 11px;border-radius:3px;font-size:10px;font-weight:800;letter-spacing:.7px}.tag b{color:#fff;margin-right:5px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 42px}.stat{background:linear-gradient(135deg,#171c22,#11151a);border:1px solid var(--line);padding:17px 20px;border-radius:4px}.stat strong{font-size:23px;display:block}.stat span{font-size:10px;color:var(--muted);letter-spacing:1.4px;font-weight:800}
-.sectionhead{display:flex;align-items:end;justify-content:space-between;margin:36px 0 15px}.sectionhead h2{font-size:17px;margin:0;letter-spacing:.3px}.sectionhead p{font-size:11px;color:var(--muted);margin:6px 0 0}.live{color:var(--green);font-size:10px;font-weight:900;letter-spacing:1px}.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px;box-shadow:0 0 12px var(--green)}
-.feed{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.event{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:4px;transition:.2s}.event:hover{border-color:#59636e;transform:translateY(-2px)}.thumb{height:66px;background:linear-gradient(135deg,#40211f,#1a2027 65%);display:grid;place-items:center;color:#ff8b7c;font-size:24px;font-weight:900;border:1px solid #ffffff12}.event h3{margin:0 0 6px;font-size:13px}.event h3 span{color:var(--accent2)}.event p{margin:0;color:var(--muted);font-size:10px;line-height:1.7}.event time{display:block;color:#dce2e8;font-size:10px;font-weight:800;margin-top:5px}.watch{border:1px solid #4b3030;color:#ff8b7c;text-decoration:none;padding:9px 10px;border-radius:3px;font-size:9px;font-weight:900;white-space:nowrap}
-.note{margin:18px 0 45px;padding:12px 15px;border-left:2px solid #d99b47;background:#d99b470d;color:#aeb7c0;font-size:10px;line-height:1.6}
-footer{border-top:1px solid #ffffff12;padding:24px 0 35px;color:#68737e;font-size:10px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-@media(max-width:760px){.links{display:none}.hero{padding-top:54px}.stats{grid-template-columns:1fr}.feed{grid-template-columns:1fr}.event{grid-template-columns:60px 1fr}.watch{grid-column:2;justify-self:start}.thumb{height:58px}.searchbox button{padding:0 14px}.wrap{padding:0 16px}}
+"use strict";
+require("dotenv").config();
 
-.more{display:block;margin:18px auto 0;cursor:pointer}.more[hidden]{display:none}.hint{color:#9ca7b1;font-size:11px;margin-top:10px;min-height:14px}.event time{color:#dce2e8}
-</style>
-</head>
-<body>
-<header><div class="wrap nav">
- <div class="brand"><div class="mark">R</div><span>ROB RUN REPORT<small>STREAMER MOMENTS TRACKER</small></span></div>
- <nav class="links"><a class="active" href="#">INÍCIO</a><a href="#feed">ÚLTIMOS EVENTOS</a><a href="#como-funciona">COMO FUNCIONA</a></nav>
- <div class="actions"><a class="btn primary" href="#conectar">SOU STREAMER</a></div>
-</div></header>
-<main class="wrap">
-<section class="hero">
- <div class="eyebrow">ROB RUN • STREAMER TRACKER</div>
- <h1>ENCONTRE SEUS <em>ABATES</em><br>E MOMENTOS DE MORTE</h1>
- <p>Descubra quando suas partidas aparecem nas transmissões. Pesquise um jogador e encontre os momentos registrados pelos streamers.</p>
- <form class="searchbox" id="searchForm">
-  <input id="q" aria-label="Nickname" maxlength="40" placeholder="Digite o nickname do jogador..." autocomplete="off" />
-  <button type="submit">PESQUISAR</button>
- </form>
- <div id="searchResult" class="hint"></div>
- <div class="platforms"><span class="tag"><b>●</b> TWITCH</span><span class="tag"><b>●</b> KICK</span><span class="tag"><b>●</b> YOUTUBE</span><span class="tag"><b>●</b> STEAM</span></div>
-</section>
-<section class="stats">
- <div class="stat"><strong id="stPlayers">—</strong><span>JOGADORES REGISTRADOS</span></div>
- <div class="stat"><strong id="stEvents">—</strong><span>EVENTOS REGISTRADOS</span></div>
- <div class="stat"><strong id="stPlatforms">3</strong><span>PLATAFORMAS DE LIVE</span></div>
-</section>
-<section id="feed">
- <div class="sectionhead"><div><h2 id="feedTitle">ÚLTIMOS MOMENTOS</h2><p>Mortes e abates encontrados nas transmissões vinculadas.</p></div><div class="live" id="liveState">CONECTANDO…</div></div>
- <div class="feed" id="feedList"></div>
- <div id="feedEmpty" class="note" hidden></div>
- <button class="btn more" id="moreBtn" type="button" hidden>CARREGAR MAIS</button>
-</section>
-<section id="como-funciona" class="note"><b>COMO FUNCIONA:</b> os streamers registram os momentos e eles aparecem aqui. Pesquise pelo nickname do jogador, seja ele quem abateu ou quem foi eliminado, e abra o link para assistir ao trecho na transmissão.</section>
-<section id="conectar" class="sectionhead"><div><h2>É STREAMER? CONECTE SEU CANAL</h2><p>A vinculação de Steam e plataformas de transmissão será habilitada em breve.</p></div><a class="btn primary" href="mailto:contato@rob-run-report.example">TENHO INTERESSE</a></section>
-</main>
-<footer><div class="wrap foot"><span>© 2026 ROB RUN REPORT • PROJETO INDEPENDENTE</span><span>Não afiliado à Kefir ou às plataformas de streaming.</span></div></footer>
-<script src="app.js"></script>
-</body></html>
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
+const Database = require("better-sqlite3");
+
+// ---------- Configuração ----------
+const PORT = Number(process.env.PORT) || 3000;
+const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, "data", "rob-run.db");
+const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID || "";
+const TWITCH_CLIENT_SECRET = process.env.TWITCH_CLIENT_SECRET || "";
+const TWITCH_ID_BASE = process.env.TWITCH_ID_BASE || "https://id.twitch.tv";
+const TWITCH_API_BASE = process.env.TWITCH_API_BASE || "https://api.twitch.tv/helix";
+const MARGIN_SECONDS = 15; // quanto antes do momento o link do vídeo começa
+const COOKIE_SECURE = BASE_URL.startsWith("https://");
+const SESSION_DAYS = 14;
+
+let SESSION_SECRET = process.env.SESSION_SECRET || "";
+if (!SESSION_SECRET) {
+  SESSION_SECRET = crypto.randomBytes(32).toString("hex");
+  console.warn("SESSION_SECRET não definido: os logins serão desfeitos a cada reinício.");
+}
+
+const KINDS = {
+  death: "morreu",
+  knocked_out: "foi nocauteado",
+  arrested: "foi preso",
+  escaped: "escapou da cidade",
+};
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
+  .split(",").map((o) => o.trim()).filter(Boolean);
+
+// ---------- Banco de dados ----------
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const db = new Database(DB_PATH);
+db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS streamers (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    twitch_id    TEXT NOT NULL UNIQUE,
+    login        TEXT NOT NULL COLLATE NOCASE,
+    display_name TEXT NOT NULL,
+    key_hash     TEXT UNIQUE,
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS moments (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    streamer_id    INTEGER NOT NULL REFERENCES streamers(id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL,
+    occurred_at    TEXT NOT NULL,
+    stream_id      TEXT NOT NULL,
+    offset_seconds INTEGER NOT NULL,
+    video_id       TEXT,
+    created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_moments_time ON moments (occurred_at DESC, id DESC);
+  CREATE INDEX IF NOT EXISTS idx_moments_streamer ON moments (streamer_id, occurred_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_streamers_login ON streamers (login);
+`);
+
+const JOIN = "SELECT m.*, s.login, s.display_name FROM moments m JOIN streamers s ON s.id = m.streamer_id";
+const q = {
+  upsertStreamer: db.prepare(`
+    INSERT INTO streamers (twitch_id, login, display_name) VALUES (@twitch_id, @login, @display_name)
+    ON CONFLICT(twitch_id) DO UPDATE SET login = excluded.login, display_name = excluded.display_name
+  `),
+  streamerByTwitch: db.prepare("SELECT * FROM streamers WHERE twitch_id = ?"),
+  streamerById: db.prepare("SELECT * FROM streamers WHERE id = ?"),
+  streamerByKey: db.prepare("SELECT * FROM streamers WHERE key_hash = ?"),
+  setKey: db.prepare("UPDATE streamers SET key_hash = ? WHERE id = ?"),
+  insertMoment: db.prepare(`
+    INSERT INTO moments (streamer_id, kind, occurred_at, stream_id, offset_seconds, video_id)
+    VALUES (@streamer_id, @kind, @occurred_at, @stream_id, @offset_seconds, @video_id)
+  `),
+  recentSame: db.prepare(
+    "SELECT 1 FROM moments WHERE streamer_id = ? AND kind = ? AND occurred_at BETWEEN ? AND ? LIMIT 1"
+  ),
+  momentById: db.prepare(JOIN + " WHERE m.id = ?"),
+  mine: db.prepare(JOIN + " WHERE m.streamer_id = ? ORDER BY m.occurred_at DESC, m.id DESC LIMIT 10"),
+  feed: db.prepare(JOIN + " ORDER BY m.occurred_at DESC, m.id DESC LIMIT ?"),
+  feedBefore: db.prepare(JOIN + " WHERE m.id < ? ORDER BY m.occurred_at DESC, m.id DESC LIMIT ?"),
+  search: db.prepare(
+    JOIN + ` WHERE s.login LIKE @like ESCAPE '\\' OR s.display_name LIKE @like ESCAPE '\\'
+    ORDER BY m.occurred_at DESC, m.id DESC LIMIT @limit`
+  ),
+  countMoments: db.prepare("SELECT COUNT(*) AS n FROM moments"),
+  countStreamers: db.prepare("SELECT COUNT(DISTINCT streamer_id) AS n FROM moments"),
+  pending: db.prepare(`
+    SELECT m.id, m.stream_id, s.twitch_id FROM moments m JOIN streamers s ON s.id = m.streamer_id
+    WHERE m.video_id IS NULL AND m.created_at > ? ORDER BY m.id DESC LIMIT 100
+  `),
+  setVideo: db.prepare("UPDATE moments SET video_id = ? WHERE id = ?"),
+};
+
+// ---------- Helpers ----------
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+const b64u = (buf) => Buffer.from(buf).toString("base64url");
+
+function twitchLink(m) {
+  if (!m.video_id) return null;
+  const t = Math.max(0, m.offset_seconds - MARGIN_SECONDS);
+  const h = Math.floor(t / 3600), min = Math.floor((t % 3600) / 60), s = t % 60;
+  return `https://www.twitch.tv/videos/${encodeURIComponent(m.video_id)}?t=${h}h${min}m${s}s`;
+}
+
+const toDto = (m) => ({
+  id: m.id,
+  streamer: { login: m.login, name: m.display_name },
+  platform: "twitch",
+  kind: m.kind,
+  label: KINDS[m.kind] || m.kind,
+  occurredAt: m.occurred_at,
+  offsetSeconds: m.offset_seconds,
+  clipUrl: twitchLink(m),
+  channelUrl: "https://www.twitch.tv/" + encodeURIComponent(m.login),
+});
+
+const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => "\\" + c);
+function cleanText(v, max = 40) {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  return s && s.length <= max && !/[\u0000-\u001f]/.test(s) ? s : null;
+}
+function parseLimit(v, def = 30) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.min(Math.max(n, 1), 100) : def;
+}
+
+// ---------- Cookies e sessão (sem dependências extras) ----------
+function parseCookies(header) {
+  const out = {};
+  String(header || "").split(";").forEach((p) => {
+    const i = p.indexOf("=");
+    if (i > 0) {
+      try { out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); } catch { /* ignora */ }
+    }
+  });
+  return out;
+}
+function sign(obj) {
+  const body = b64u(JSON.stringify(obj));
+  const mac = crypto.createHmac("sha256", SESSION_SECRET).update(body).digest("base64url");
+  return body + "." + mac;
+}
+function verify(token) {
+  if (typeof token !== "string") return null;
+  const [body, mac] = token.split(".");
+  if (!body || !mac) return null;
+  const expected = crypto.createHmac("sha256", SESSION_SECRET).update(body).digest("base64url");
+  const a = Buffer.from(mac), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const obj = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return obj && obj.exp > Date.now() ? obj : null;
+  } catch { return null; }
+}
+function setCookie(res, name, value, maxAgeSec) {
+  let c = `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}`;
+  if (COOKIE_SECURE) c += "; Secure";
+  res.append("Set-Cookie", c);
+}
+const clearCookie = (res, name) => setCookie(res, name, "", 0);
+
+function sessionStreamer(req) {
+  const s = verify(parseCookies(req.headers.cookie).rr_session);
+  return s ? q.streamerById.get(s.sid) || null : null;
+}
+function requireSession(req, res, next) {
+  const origin = req.get("origin");
+  if (origin && origin !== new URL(BASE_URL).origin) {
+    return res.status(403).json({ error: "Origem não permitida." });
+  }
+  const st = sessionStreamer(req);
+  if (!st) return res.status(401).json({ error: "Faça login com a Twitch." });
+  req.streamer = st;
+  next();
+}
+
+// ---------- Twitch ----------
+let appToken = { value: "", exp: 0 };
+async function getAppToken(force) {
+  if (!force && appToken.value && appToken.exp > Date.now() + 60000) return appToken.value;
+  const r = await fetch(`${TWITCH_ID_BASE}/oauth2/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: TWITCH_CLIENT_ID, client_secret: TWITCH_CLIENT_SECRET, grant_type: "client_credentials",
+    }),
+  });
+  if (!r.ok) throw new Error("Falha ao obter token da Twitch");
+  const j = await r.json();
+  appToken = { value: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return appToken.value;
+}
+async function helix(pathAndQuery, retry = true) {
+  const token = await getAppToken(!retry);
+  const r = await fetch(TWITCH_API_BASE + pathAndQuery, {
+    headers: { Authorization: "Bearer " + token, "Client-Id": TWITCH_CLIENT_ID },
+  });
+  if (r.status === 401 && retry) return helix(pathAndQuery, false);
+  if (!r.ok) throw new Error("Twitch respondeu " + r.status);
+  return r.json();
+}
+async function getLiveStream(twitchId) {
+  const j = await helix("/streams?user_id=" + encodeURIComponent(twitchId));
+  return (j.data && j.data[0]) || null;
+}
+async function listVods(twitchId) {
+  const j = await helix("/videos?user_id=" + encodeURIComponent(twitchId) + "&type=archive&first=20");
+  return j.data || [];
+}
+
+// Registra um momento: só vale se o streamer estiver ao vivo agora.
+async function recordMoment(streamer, kind, whenMs) {
+  if (!KINDS[kind]) return { status: 400, body: { error: "Evento inválido. Use: " + Object.keys(KINDS).join(", ") } };
+  if (!TWITCH_CLIENT_ID) return { status: 503, body: { error: "Twitch não configurada no servidor." } };
+  const iso = new Date(whenMs).toISOString();
+  const lo = new Date(whenMs - 3000).toISOString(), hi = new Date(whenMs + 3000).toISOString();
+  if (q.recentSame.get(streamer.id, kind, lo, hi)) return { status: 200, body: { saved: false, reason: "duplicate" } };
+
+  let stream;
+  try { stream = await getLiveStream(streamer.twitch_id); }
+  catch (e) { console.error(e.message); return { status: 502, body: { error: "Não foi possível consultar a Twitch agora." } }; }
+  if (!stream) return { status: 200, body: { saved: false, reason: "offline" } };
+
+  const offset = Math.max(0, Math.round((whenMs - Date.parse(stream.started_at)) / 1000));
+  let videoId = null;
+  try {
+    const vod = (await listVods(streamer.twitch_id)).find((v) => v.stream_id === stream.id);
+    if (vod) videoId = vod.id;
+  } catch { /* o resolvedor tenta de novo depois */ }
+
+  const info = q.insertMoment.run({
+    streamer_id: streamer.id, kind, occurred_at: iso, stream_id: stream.id, offset_seconds: offset, video_id: videoId,
+  });
+  return { status: 201, body: { saved: true, moment: toDto(q.momentById.get(info.lastInsertRowid)) } };
+}
+
+// Completa o link do vídeo de momentos cujo VOD ainda não existia quando foram salvos.
+let resolving = false;
+async function resolvePending() {
+  if (resolving || !TWITCH_CLIENT_ID) return;
+  resolving = true;
+  try {
+    const rows = q.pending.all(new Date(Date.now() - 6 * 3600 * 1000).toISOString());
+    const byStreamer = new Map();
+    rows.forEach((r) => {
+      if (!byStreamer.has(r.twitch_id)) byStreamer.set(r.twitch_id, []);
+      byStreamer.get(r.twitch_id).push(r);
+    });
+    for (const [twitchId, list] of byStreamer) {
+      try {
+        const vods = await listVods(twitchId);
+        list.forEach((m) => {
+          const v = vods.find((x) => x.stream_id === m.stream_id);
+          if (v) q.setVideo.run(v.id, m.id);
+        });
+      } catch { /* tenta no próximo ciclo */ }
+    }
+  } finally { resolving = false; }
+}
+
+// ---------- App ----------
+const app = express();
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({
+  origin: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : false,
+  methods: ["GET", "POST"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
+app.use(express.json({ limit: "10kb" }));
+
+const mkLimiter = (limit, keyGenerator) => rateLimit({
+  windowMs: 60 * 1000, limit, standardHeaders: "draft-8", legacyHeaders: false,
+  message: { error: "Muitas requisições. Tente novamente em instantes." },
+  ...(keyGenerator ? { keyGenerator } : {}),
+});
+const readLimiter = mkLimiter(120);
+const authLimiter = mkLimiter(30);
+const ingestLimiter = mkLimiter(60, (req) => {
+  const a = req.get("authorization");
+  return a ? "k:" + sha256(a) : ipKeyGenerator(req.ip);
+});
+
+app.get("/api/health", (req, res) => res.json({ ok: true }));
+
+// ----- Login com a Twitch -----
+function twitchConfigured(res) {
+  if (TWITCH_CLIENT_ID && TWITCH_CLIENT_SECRET) return true;
+  res.status(503).send("Login com a Twitch ainda não configurado no servidor.");
+  return false;
+}
+
+app.get("/auth/twitch/login", authLimiter, (req, res) => {
+  if (!twitchConfigured(res)) return;
+  const state = crypto.randomBytes(16).toString("hex");
+  setCookie(res, "rr_state", sign({ state, exp: Date.now() + 10 * 60 * 1000 }), 600);
+  const url = new URL(TWITCH_ID_BASE + "/oauth2/authorize");
+  url.search = new URLSearchParams({
+    client_id: TWITCH_CLIENT_ID,
+    redirect_uri: BASE_URL + "/auth/twitch/callback",
+    response_type: "code",
+    scope: "",
+    state,
+  }).toString();
+  res.redirect(url.toString());
+});
+
+app.get("/auth/twitch/callback", authLimiter, async (req, res) => {
+  if (!twitchConfigured(res)) return;
+  const saved = verify(parseCookies(req.headers.cookie).rr_state);
+  clearCookie(res, "rr_state");
+  if (req.query.error || !saved || typeof req.query.state !== "string" || req.query.state !== saved.state || typeof req.query.code !== "string") {
+    return res.redirect("/?erro=login");
+  }
+  try {
+    const tr = await fetch(`${TWITCH_ID_BASE}/oauth2/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: TWITCH_CLIENT_ID, client_secret: TWITCH_CLIENT_SECRET, code: req.query.code,
+        grant_type: "authorization_code", redirect_uri: BASE_URL + "/auth/twitch/callback",
+      }),
+    });
+    if (!tr.ok) throw new Error("token " + tr.status);
+    const { access_token } = await tr.json();
+    const ur = await fetch(TWITCH_API_BASE + "/users", {
+      headers: { Authorization: "Bearer " + access_token, "Client-Id": TWITCH_CLIENT_ID },
+    });
+    if (!ur.ok) throw new Error("users " + ur.status);
+    const u = ((await ur.json()).data || [])[0];
+    if (!u) throw new Error("usuário não retornado");
+    // O token do usuário é descartado: guardamos só a identidade.
+    q.upsertStreamer.run({ twitch_id: String(u.id), login: u.login, display_name: u.display_name });
+    const st = q.streamerByTwitch.get(String(u.id));
+    setCookie(res, "rr_session", sign({ sid: st.id, exp: Date.now() + SESSION_DAYS * 86400000 }), SESSION_DAYS * 86400);
+    res.redirect("/#painel");
+  } catch (e) {
+    console.error("Erro no login:", e.message);
+    res.redirect("/?erro=login");
+  }
+});
+
+// ----- Painel do streamer -----
+app.get("/api/me", readLimiter, (req, res) => {
+  const st = sessionStreamer(req);
+  const twitchEnabled = !!(TWITCH_CLIENT_ID && TWITCH_CLIENT_SECRET);
+  if (!st) return res.json({ loggedIn: false, twitchEnabled });
+  res.json({
+    loggedIn: true,
+    twitchEnabled,
+    streamer: { login: st.login, name: st.display_name, hasKey: !!st.key_hash },
+    moments: q.mine.all(st.id).map(toDto),
+  });
+});
+
+app.post("/api/me/key", authLimiter, requireSession, (req, res) => {
+  const key = "rrk_" + crypto.randomBytes(24).toString("base64url");
+  q.setKey.run(sha256(key), req.streamer.id);
+  res.json({ key, note: "Guarde esta chave. Ela não será mostrada de novo." });
+});
+
+app.post("/api/me/test", authLimiter, requireSession, async (req, res) => {
+  const r = await recordMoment(req.streamer, "death", Date.now());
+  res.status(r.status).json(r.body);
+});
+
+app.post("/api/me/logout", authLimiter, requireSession, (req, res) => {
+  clearCookie(res, "rr_session");
+  res.json({ ok: true });
+});
+
+// ----- Recebe eventos do app do streamer -----
+app.post("/api/ingest", ingestLimiter, async (req, res) => {
+  const m = /^Bearer\s+(rrk_[A-Za-z0-9_-]{20,80})$/.exec(req.get("authorization") || "");
+  const streamer = m ? q.streamerByKey.get(sha256(m[1])) : null;
+  if (!streamer) return res.status(401).json({ error: "Chave inválida." });
+
+  const body = req.body || {};
+  const kind = cleanText(body.event, 20);
+  let when = Date.now();
+  if (body.occurredAt != null) {
+    const t = new Date(body.occurredAt).getTime();
+    // Aceita o horário do PC do streamer só se estiver coerente com o do servidor.
+    if (Number.isFinite(t) && t <= when + 5000 && t >= when - 10 * 60 * 1000) when = Math.min(t, when);
+  }
+  const r = await recordMoment(streamer, kind, when);
+  res.status(r.status).json(r.body);
+});
+
+// ----- Dados públicos -----
+app.get("/api/stats", readLimiter, (req, res) => {
+  res.json({ moments: q.countMoments.get().n, streamers: q.countStreamers.get().n, platforms: 3 });
+});
+
+app.get("/api/moments", readLimiter, (req, res) => {
+  const limit = parseLimit(req.query.limit);
+  const before = parseInt(req.query.before, 10);
+  const rows = Number.isFinite(before) ? q.feedBefore.all(before, limit) : q.feed.all(limit);
+  res.json({ moments: rows.map(toDto) });
+});
+
+app.get("/api/search", readLimiter, (req, res) => {
+  const nick = cleanText(req.query.nick);
+  if (!nick) return res.status(400).json({ error: "Informe um nome válido (até 40 caracteres)." });
+  const rows = q.search.all({ like: "%" + escapeLike(nick) + "%", limit: parseLimit(req.query.limit) });
+  res.json({ nick, count: rows.length, moments: rows.map(toDto) });
+});
+
+// ----- Front-end estático -----
+const publicDir = path.join(__dirname, "public");
+if (fs.existsSync(publicDir)) app.use(express.static(publicDir));
+
+app.use("/api", (req, res) => res.status(404).json({ error: "Rota não encontrada." }));
+
+app.use((err, req, res, next) => {
+  if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "JSON inválido." });
+  if (err && err.type === "entity.too.large") return res.status(413).json({ error: "Corpo da requisição grande demais." });
+  console.error(err);
+  res.status(500).json({ error: "Erro interno." });
+});
+
+const server = app.listen(PORT, () => console.log(`ROB RUN REPORT rodando na porta ${PORT}`));
+const timer = setInterval(() => resolvePending().catch(() => {}), 2 * 60 * 1000);
+
+function shutdown() {
+  clearInterval(timer);
+  server.close(() => { db.close(); process.exit(0); });
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
