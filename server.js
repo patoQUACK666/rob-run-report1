@@ -422,7 +422,15 @@ async function resolvePending() {
 const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
-app.use(helmet());
+// O player da Twitch roda dentro de um iframe, então precisa ser liberado no frame-src.
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      "frame-src": ["https://player.twitch.tv"],
+    },
+  },
+}));
 const siteCors = cors({
   origin: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : false,
   methods: ["GET", "POST"],
