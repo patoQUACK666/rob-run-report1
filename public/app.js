@@ -79,6 +79,33 @@
 
   // ---------- Ao vivo no ROB RUN ----------
   var liveList = $("liveList"), liveEmpty = $("liveEmpty");
+
+  // ---------- Player da Twitch ----------
+  var playerChannel = "", playerChosen = false, playerReady = false;
+  function setPlayer(login, byUser) {
+    login = String(login || "").toLowerCase();
+    if (!/^[a-z0-9_]{3,25}$/.test(login)) return;
+    if (byUser) playerChosen = true;
+    if (login !== playerChannel) {
+      playerChannel = login;
+      $("twitchPlayer").src = "https://player.twitch.tv/?channel=" + encodeURIComponent(login) +
+        "&parent=" + encodeURIComponent(location.hostname) + "&muted=true&autoplay=true";
+    }
+    [].forEach.call(document.querySelectorAll("#ptabs .btn"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-ch") === login);
+    });
+    $("pInfo").textContent = "Assistindo " + login + (liveSet[login] ? " • ao vivo no ROB RUN" : "") +
+      ". Se aparecer \"offline\", o streamer não está transmitindo agora. O som começa desligado.";
+  }
+  function initPlayer() {
+    if (playerChosen || playerReady) return; // escolhe sozinho só na primeira vez
+    // Prefere quem estiver ao vivo no ROB RUN: skipnho, depois tfue; senão skipnho.
+    setPlayer(liveSet.skipnho ? "skipnho" : liveSet.tfue ? "tfue" : "skipnho", false);
+    playerReady = true;
+  }
+  [].forEach.call(document.querySelectorAll("#ptabs .btn"), function (b) {
+    b.addEventListener("click", function () { setPlayer(b.getAttribute("data-ch"), true); });
+  });
   function liveCard(c) {
     var a = el("article", "event");
     a.appendChild(el("div", "thumb", "●"));
@@ -91,10 +118,18 @@
     mid.appendChild(h);
     mid.appendChild(el("p", null, (c.title || "Sem título") + " • " + c.viewers + " espectadores" + (c.language ? " • " + c.language.toUpperCase() : "")));
     a.appendChild(mid);
+    var box = el("div", "btns");
+    var w = el("button", "watch", "ASSISTIR AQUI");
+    w.type = "button";
+    w.addEventListener("click", function () {
+      setPlayer(c.login, true);
+      $("aovivo").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
     var b = el("button", "watch", "MATEI");
     b.type = "button";
     b.addEventListener("click", function () { pickChannel(c.login); });
-    a.appendChild(b);
+    box.appendChild(w); box.appendChild(b);
+    a.appendChild(box);
     return a;
   }
   function pickChannel(login) {
@@ -111,6 +146,7 @@
       if (!res.available) {
         liveEmpty.hidden = false;
         liveEmpty.textContent = "A lista de streamers ao vivo não está disponível agora.";
+        initPlayer();
         return;
       }
       res.channels.forEach(function (c) { liveSet[c.login] = true; liveList.appendChild(liveCard(c)); });
@@ -118,9 +154,11 @@
       liveEmpty.hidden = res.count > 0;
       if (!res.count) liveEmpty.textContent = "Ninguém está transmitindo o ROB RUN neste momento.";
       markAll();
+      initPlayer();
     }).catch(function (e) {
       liveEmpty.hidden = false;
       liveEmpty.textContent = "Não foi possível carregar os streamers ao vivo. " + e.message;
+      initPlayer();
     });
   }
   $("liveRefresh").addEventListener("click", loadLive);
