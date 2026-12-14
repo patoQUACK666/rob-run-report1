@@ -18,6 +18,7 @@ const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID || "";
 const TWITCH_CLIENT_SECRET = process.env.TWITCH_CLIENT_SECRET || "";
 const TWITCH_ID_BASE = process.env.TWITCH_ID_BASE || "https://id.twitch.tv";
 const TWITCH_API_BASE = process.env.TWITCH_API_BASE || "https://api.twitch.tv/helix";
+const TWITCH_GAME_NAME = process.env.TWITCH_GAME_NAME || "ROB RUN";
 const MARGIN_SECONDS = 15; // quanto antes do momento o link do vídeo começa
 const COOKIE_SECURE = BASE_URL.startsWith("https://");
 const SESSION_DAYS = 14;
@@ -64,7 +65,32 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_moments_time ON moments (occurred_at DESC, id DESC);
   CREATE INDEX IF NOT EXISTS idx_moments_streamer ON moments (streamer_id, occurred_at DESC);
   CREATE INDEX IF NOT EXISTS idx_streamers_login ON streamers (login);
+  CREATE TABLE IF NOT EXISTS kills (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    killer_name    TEXT NOT NULL COLLATE NOCASE,
+    channel_login  TEXT NOT NULL COLLATE NOCASE,
+    channel_name   TEXT NOT NULL,
+    occurred_at    TEXT NOT NULL,
+    offset_seconds INTEGER NOT NULL,
+    video_id       TEXT NOT NULL,
+    ip_hash        TEXT NOT NULL,
+    created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_kills_time ON kills (occurred_at DESC, id DESC);
+  CREATE INDEX IF NOT EXISTS idx_kills_killer ON kills (killer_name);
+  CREATE INDEX IF NOT EXISTS idx_kills_channel ON kills (channel_login);
+  CREATE INDEX IF NOT EXISTS idx_kills_ip ON kills (ip_hash, created_at);
 `);
+
+const FEED_SQL = `
+  SELECT 'death' AS type, m.id AS id, s.display_name AS subject, s.login AS channel_login,
+         s.display_name AS channel_name, m.kind AS kind, m.occurred_at AS occurred_at,
+         m.offset_seconds AS offset_seconds, m.video_id AS video_id
+  FROM moments m JOIN streamers s ON s.id = m.streamer_id
+  UNION ALL
+  SELECT 'kill', k.id, k.killer_name, k.channel_login, k.channel_name, 'kill',
+         k.occurred_at, k.offset_seconds, k.video_id
+  FROM kills k`;
 
 const JOIN = "SELECT m.*, s.login, s.display_name FROM moments m JOIN streamers s ON s.id = m.streamer_id";
 const q = {
@@ -85,14 +111,27 @@ const q = {
   ),
   momentById: db.prepare(JOIN + " WHERE m.id = ?"),
   mine: db.prepare(JOIN + " WHERE m.streamer_id = ? ORDER BY m.occurred_at DESC, m.id DESC LIMIT 10"),
-  feed: db.prepare(JOIN + " ORDER BY m.occurred_at DESC, m.id DESC LIMIT ?"),
-  feedBefore: db.prepare(JOIN + " WHERE m.id < ? ORDER BY m.occurred_at DESC, m.id DESC LIMIT ?"),
-  search: db.prepare(
-    JOIN + ` WHERE s.login LIKE @like ESCAPE '\\' OR s.display_name LIKE @like ESCAPE '\\'
-    ORDER BY m.occurred_at DESC, m.id DESC LIMIT @limit`
+  feedAll: db.prepare(`SELECT * FROM (${FEED_SQL}) ORDER BY occurred_at DESC, id DESC LIMIT ?`),
+  feedBeforeAt: db.prepare(`SELECT * FROM (${FEED_SQL}) WHERE occurred_at < ? ORDER BY occurred_at DESC, id DESC LIMIT ?`),
+  searchFeed: db.prepare(
+    `SELECT * FROM (${FEED_SQL}) WHERE subject LIKE @like ESCAPE '\\' OR channel_login LIKE @like ESCAPE '\\'
+     OR channel_name LIKE @like ESCAPE '\\' ORDER BY occurred_at DESC, id DESC LIMIT @limit`
   ),
-  countMoments: db.prepare("SELECT COUNT(*) AS n FROM moments"),
-  countStreamers: db.prepare("SELECT COUNT(DISTINCT streamer_id) AS n FROM moments"),
+  insertKill: db.prepare(`
+    INSERT INTO kills (killer_name, channel_login, channel_name, occurred_at, offset_seconds, video_id, ip_hash)
+    VALUES (@killer_name, @channel_login, @channel_name, @occurred_at, @offset_seconds, @video_id, @ip_hash)
+  `),
+  killById: db.prepare(
+    "SELECT 'kill' AS type, id, killer_name AS subject, channel_login, channel_name, 'kill' AS kind, occurred_at, offset_seconds, video_id FROM kills WHERE id = ?"
+  ),
+  recentKill: db.prepare(
+    "SELECT 1 FROM kills WHERE killer_name = ? AND channel_login = ? AND occurred_at BETWEEN ? AND ? LIMIT 1"
+  ),
+  killsByIp: db.prepare("SELECT COUNT(*) AS n FROM kills WHERE ip_hash = ? AND created_at > ?"),
+  countMoments: db.prepare("SELECT (SELECT COUNT(*) FROM moments) + (SELECT COUNT(*) FROM kills) AS n"),
+  countStreamers: db.prepare(
+    "SELECT COUNT(*) AS n FROM (SELECT LOWER(s.login) AS c FROM streamers s WHERE s.id IN (SELECT streamer_id FROM moments) UNION SELECT LOWER(channel_login) FROM kills)"
+  ),
   pending: db.prepare(`
     SELECT m.id, m.stream_id, s.twitch_id FROM moments m JOIN streamers s ON s.id = m.streamer_id
     WHERE m.video_id IS NULL AND m.created_at > ? ORDER BY m.id DESC LIMIT 100
@@ -132,6 +171,50 @@ function cleanText(v, max = 40) {
 function parseLimit(v, def = 30) {
   const n = parseInt(v, 10);
   return Number.isFinite(n) ? Math.min(Math.max(n, 1), 100) : def;
+}
+
+const feedDto = (r) => ({
+  type: r.type,
+  id: r.id,
+  subject: r.subject,
+  label: r.type === "kill" ? "matou" : KINDS[r.kind] || r.kind,
+  channel: { login: r.channel_login, name: r.channel_name },
+  occurredAt: r.occurred_at,
+  offsetSeconds: r.offset_seconds,
+  clipUrl: twitchLink(r),
+  reportedByPlayer: r.type === "kill",
+});
+
+// Nome de conta informado pelo jogador: texto simples, sem links nem caracteres de controle.
+function cleanKiller(v) {
+  if (typeof v !== "string") return null;
+  const s = v.replace(/\s+/g, " ").trim();
+  if (s.length < 2 || s.length > 32) return null;
+  if (/[\u0000-\u001f\u007f<>]/.test(s) || /https?:|www\.|\.(com|net|org|gg|tv)\b/i.test(s)) return null;
+  return s;
+}
+// Aceita "tfue", "@tfue" ou "twitch.tv/tfue".
+function parseChannel(v) {
+  if (typeof v !== "string") return null;
+  let s = v.trim().replace(/^@/, "");
+  const m = /^(?:https?:\/\/)?(?:www\.)?twitch\.tv\/([A-Za-z0-9_]+)\/?$/i.exec(s);
+  if (m) s = m[1];
+  return /^[A-Za-z0-9_]{3,25}$/.test(s) ? s.toLowerCase() : null;
+}
+// Devolve o horário em ms ou null se for inválido.
+function parseWhen(w) {
+  const now = Date.now();
+  if (!w || typeof w !== "object") return null;
+  if (w.mode === "now") return now;
+  if (w.mode === "ago") {
+    const min = Number(w.minutes);
+    return Number.isFinite(min) && min >= 0 && min <= 1440 ? now - Math.round(min * 60000) : null;
+  }
+  if (w.mode === "at") {
+    const t = new Date(w.at).getTime();
+    return Number.isFinite(t) && t <= now + 5000 && t >= now - 7 * 86400000 ? Math.min(t, now) : null;
+  }
+  return null;
 }
 
 // ---------- Cookies e sessão (sem dependências extras) ----------
@@ -218,6 +301,73 @@ async function listVods(twitchId) {
   return j.data || [];
 }
 
+// ----- Streamers ao vivo na categoria do jogo (com cache de 1 minuto) -----
+let gameCache = { id: process.env.TWITCH_GAME_ID || "", missAt: 0 };
+async function getGameId() {
+  if (gameCache.id) return gameCache.id;
+  if (Date.now() - gameCache.missAt < 10 * 60 * 1000) return null;
+  const j = await helix("/games?name=" + encodeURIComponent(TWITCH_GAME_NAME));
+  const g = j.data && j.data[0];
+  if (g) { gameCache.id = g.id; return g.id; }
+  gameCache.missAt = Date.now();
+  return null;
+}
+let liveCache = { at: 0, data: null };
+let liveInflight = null;
+async function loadLive() {
+  const id = await getGameId();
+  if (!id) return { available: false, channels: [] };
+  const channels = [];
+  let after = null;
+  for (let page = 0; page < 3; page++) {
+    const j = await helix("/streams?game_id=" + encodeURIComponent(id) + "&first=100" + (after ? "&after=" + encodeURIComponent(after) : ""));
+    (j.data || []).forEach((st) => channels.push({
+      login: String(st.user_login || "").toLowerCase(),
+      name: st.user_name,
+      title: String(st.title || "").slice(0, 140),
+      viewers: st.viewer_count || 0,
+      language: st.language || "",
+      startedAt: st.started_at,
+    }));
+    after = j.pagination && j.pagination.cursor;
+    if (!after || !(j.data || []).length) break;
+  }
+  return { available: true, game: TWITCH_GAME_NAME, count: channels.length, channels, updatedAt: new Date().toISOString() };
+}
+async function getLiveRobRun() {
+  if (liveCache.data && Date.now() - liveCache.at < 60000) return liveCache.data;
+  if (!liveInflight) {
+    liveInflight = loadLive()
+      .then((d) => { liveCache = { at: Date.now(), data: d }; return d; })
+      .finally(() => { liveInflight = null; });
+  }
+  return liveInflight;
+}
+
+async function getUserByLogin(login) {
+  const j = await helix("/users?login=" + encodeURIComponent(login));
+  return (j.data && j.data[0]) || null;
+}
+function parseDuration(s) {
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(String(s || ""));
+  return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+}
+// Procura, nas gravações do canal, a que cobre o horário informado.
+async function findVodAt(userId, whenMs) {
+  const j = await helix("/videos?user_id=" + encodeURIComponent(userId) + "&type=archive&first=100");
+  for (const v of j.data || []) {
+    const start = Date.parse(v.created_at);
+    const end = start + parseDuration(v.duration) * 1000;
+    if (whenMs >= start - 5000 && whenMs <= end + 90000) {
+      return { status: "ok", video: v, offset: Math.max(0, Math.round((whenMs - start) / 1000)) };
+    }
+  }
+  let live = null;
+  try { live = await getLiveStream(userId); } catch { /* ignora */ }
+  if (live && whenMs >= Date.parse(live.started_at) - 5000) return { status: "no_vod" };
+  return { status: "none" };
+}
+
 // Registra um momento: só vale se o streamer estiver ao vivo agora.
 async function recordMoment(streamer, kind, whenMs) {
   if (!KINDS[kind]) return { status: 400, body: { error: "Evento inválido. Use: " + Object.keys(KINDS).join(", ") } };
@@ -273,11 +423,20 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(helmet());
-app.use(cors({
+const siteCors = cors({
   origin: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : false,
   methods: ["GET", "POST"],
   allowedHeaders: ["Content-Type", "Authorization"],
-}));
+});
+// O app do streamer (Overwolf) chama /api/ingest de outra origem. Essas rotas
+// são protegidas por chave no header (sem cookies), então podem aceitar qualquer origem.
+const ingestCors = cors({
+  origin: "*",
+  methods: ["GET", "POST"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  maxAge: 86400,
+});
+app.use((req, res, next) => (req.path.startsWith("/api/ingest") ? ingestCors : siteCors)(req, res, next));
 app.use(express.json({ limit: "10kb" }));
 
 const mkLimiter = (limit, keyGenerator) => rateLimit({
@@ -381,9 +540,20 @@ app.post("/api/me/logout", authLimiter, requireSession, (req, res) => {
 });
 
 // ----- Recebe eventos do app do streamer -----
-app.post("/api/ingest", ingestLimiter, async (req, res) => {
+function streamerFromKey(req) {
   const m = /^Bearer\s+(rrk_[A-Za-z0-9_-]{20,80})$/.exec(req.get("authorization") || "");
-  const streamer = m ? q.streamerByKey.get(sha256(m[1])) : null;
+  return m ? q.streamerByKey.get(sha256(m[1])) : null;
+}
+
+// O app usa esta rota para confirmar que a chave colada está certa.
+app.get("/api/ingest/check", ingestLimiter, (req, res) => {
+  const st = streamerFromKey(req);
+  if (!st) return res.status(401).json({ error: "Chave inválida." });
+  res.json({ ok: true, streamer: { login: st.login, name: st.display_name } });
+});
+
+app.post("/api/ingest", ingestLimiter, async (req, res) => {
+  const streamer = streamerFromKey(req);
   if (!streamer) return res.status(401).json({ error: "Chave inválida." });
 
   const body = req.body || {};
@@ -398,23 +568,79 @@ app.post("/api/ingest", ingestLimiter, async (req, res) => {
   res.status(r.status).json(r.body);
 });
 
+// ----- Abates informados pelos jogadores (sem login) -----
+const killLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false,
+  message: { error: "Muitos registros em pouco tempo. Tente de novo em alguns minutos." },
+});
+
+app.post("/api/kills", killLimiter, async (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ saved: false, reason: "ignored" }); // campo-armadilha para robôs
+  const killer = cleanKiller(b.killer);
+  if (!killer) return res.status(400).json({ error: "Informe o nome da sua conta (2 a 32 caracteres, sem links)." });
+  const login = parseChannel(b.channel);
+  if (!login) return res.status(400).json({ error: "Informe o canal da Twitch do streamer, por exemplo: tfue." });
+  const when = parseWhen(b.when);
+  if (when == null) return res.status(400).json({ error: "Horário inválido. Use até 7 dias atrás e não use o futuro." });
+  if (!TWITCH_CLIENT_ID) return res.status(503).json({ error: "Twitch não configurada no servidor." });
+
+  const ipHash = sha256(SESSION_SECRET + "|" + req.ip);
+  if (q.killsByIp.get(ipHash, new Date(Date.now() - 86400000).toISOString()).n >= 40) {
+    return res.status(429).json({ error: "Limite diário de registros atingido." });
+  }
+  try {
+    const user = await getUserByLogin(login);
+    if (!user) return res.status(404).json({ error: "Não encontrei esse canal na Twitch." });
+    const hit = await findVodAt(user.id, when);
+    if (hit.status === "no_vod") {
+      return res.status(422).json({ error: "O canal estava ao vivo, mas não tem gravação (VOD) ativada. Sem o vídeo não dá para criar o link." });
+    }
+    if (hit.status !== "ok") {
+      return res.status(422).json({ error: "Não encontrei uma live gravada desse canal nesse horário. Confira o canal e o horário." });
+    }
+    const iso = new Date(when).toISOString();
+    if (q.recentKill.get(killer, user.login, new Date(when - 60000).toISOString(), new Date(when + 60000).toISOString())) {
+      return res.status(200).json({ saved: false, reason: "duplicate" });
+    }
+    const info = q.insertKill.run({
+      killer_name: killer, channel_login: user.login, channel_name: user.display_name,
+      occurred_at: iso, offset_seconds: hit.offset, video_id: hit.video.id, ip_hash: ipHash,
+    });
+    res.status(201).json({ saved: true, item: feedDto(q.killById.get(info.lastInsertRowid)) });
+  } catch (e) {
+    console.error("Erro ao registrar abate:", e.message);
+    res.status(502).json({ error: "Não foi possível consultar a Twitch agora. Tente de novo." });
+  }
+});
+
 // ----- Dados públicos -----
 app.get("/api/stats", readLimiter, (req, res) => {
   res.json({ moments: q.countMoments.get().n, streamers: q.countStreamers.get().n, platforms: 3 });
 });
 
-app.get("/api/moments", readLimiter, (req, res) => {
-  const limit = parseLimit(req.query.limit);
-  const before = parseInt(req.query.before, 10);
-  const rows = Number.isFinite(before) ? q.feedBefore.all(before, limit) : q.feed.all(limit);
-  res.json({ moments: rows.map(toDto) });
+// Streamers transmitindo agora na categoria do jogo.
+app.get("/api/live", readLimiter, async (req, res) => {
+  if (!TWITCH_CLIENT_ID) return res.json({ available: false, channels: [] });
+  try { res.json(await getLiveRobRun()); }
+  catch (e) { console.error("Erro ao listar lives:", e.message); res.status(502).json({ error: "Não foi possível consultar a Twitch agora." }); }
 });
 
+// Feed misto (mortes dos streamers + abates informados). Paginação: ?limit=30&before=<occurredAt>
+app.get("/api/feed", readLimiter, (req, res) => {
+  const limit = parseLimit(req.query.limit);
+  const before = typeof req.query.before === "string" && !Number.isNaN(Date.parse(req.query.before))
+    ? new Date(req.query.before).toISOString() : null;
+  const rows = before ? q.feedBeforeAt.all(before, limit) : q.feedAll.all(limit);
+  res.json({ items: rows.map(feedDto) });
+});
+
+// Pesquisa por nome do jogador (abatedor) ou do canal do streamer.
 app.get("/api/search", readLimiter, (req, res) => {
   const nick = cleanText(req.query.nick);
   if (!nick) return res.status(400).json({ error: "Informe um nome válido (até 40 caracteres)." });
-  const rows = q.search.all({ like: "%" + escapeLike(nick) + "%", limit: parseLimit(req.query.limit) });
-  res.json({ nick, count: rows.length, moments: rows.map(toDto) });
+  const rows = q.searchFeed.all({ like: "%" + escapeLike(nick) + "%", limit: parseLimit(req.query.limit) });
+  res.json({ nick, count: rows.length, items: rows.map(feedDto) });
 });
 
 // ----- Front-end estático -----
