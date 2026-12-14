@@ -4,7 +4,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var feedList = $("feedList"), feedEmpty = $("feedEmpty"), moreBtn = $("moreBtn");
   var liveState = $("liveState"), searchResult = $("searchResult");
-  var currentNick = "", lastId = null, token = 0;
+  var currentNick = "", lastAt = null, token = 0;
+  var liveSet = {}; // canais ao vivo agora na categoria ROB RUN
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -26,7 +27,10 @@
       liveState.style.color = "#d99b47";
     }, 4000);
     opts = opts || {};
-    if (opts.method === "POST") { opts.headers = { "Content-Type": "application/json" }; opts.body = "{}"; }
+    if (opts.method === "POST") {
+      opts.headers = { "Content-Type": "application/json" };
+      opts.body = JSON.stringify(opts.json || {});
+    }
     return fetch(path, opts).then(function (r) {
       return r.json().then(function (body) {
         if (!r.ok) throw new Error(body && body.error ? body.error : "Erro " + r.status);
@@ -39,17 +43,22 @@
     liveState.textContent = ok ? "AO VIVO" : "SERVIDOR INDISPONÍVEL";
   }
 
+  // Um item do feed: abate informado por jogador ("kill") ou morte do próprio streamer ("death").
   function card(m) {
+    var kill = m.type === "kill";
     var a = el("article", "event");
-    a.appendChild(el("div", "thumb", "✕"));
+    a.setAttribute("data-channel", String(m.channel.login).toLowerCase());
+    a.appendChild(el("div", "thumb", kill ? "✦" : "✕"));
     var mid = document.createElement("div");
     var h = el("h3");
-    h.appendChild(el("span", null, m.streamer.name));
-    h.appendChild(document.createTextNode(" " + m.label));
+    h.appendChild(el("span", null, m.subject));
+    h.appendChild(document.createTextNode(" " + m.label + (kill ? " " + m.channel.name : "")));
     mid.appendChild(h);
-    mid.appendChild(el("p", null, "Canal: " + m.streamer.login + " • Twitch • aos " + fmtOffset(m.offsetSeconds) + " da live"));
+    mid.appendChild(el("p", null, "Canal: " + m.channel.login + " • Twitch • aos " + fmtOffset(m.offsetSeconds) +
+      " da live • " + (kill ? "informado pelo jogador" : "confirmado pelo streamer")));
     mid.appendChild(el("time", null, fmtDate(m.occurredAt)));
     a.appendChild(mid);
+    markCard(a);
     if (typeof m.clipUrl === "string" && /^https:\/\//.test(m.clipUrl)) {
       var l = el("a", "watch", "VER MOMENTO ↗");
       l.href = m.clipUrl; l.target = "_blank"; l.rel = "noopener noreferrer";
@@ -59,6 +68,63 @@
     }
     return a;
   }
+  function markCard(card) {
+    var ch = card.getAttribute("data-channel");
+    if (ch && liveSet[ch] && !card.querySelector(".badge")) {
+      var p = card.querySelector("p");
+      if (p) { p.appendChild(document.createTextNode(" • ")); p.appendChild(el("span", "badge", "AO VIVO AGORA")); }
+    }
+  }
+  function markAll() { [].forEach.call(document.querySelectorAll(".event[data-channel]"), markCard); }
+
+  // ---------- Ao vivo no ROB RUN ----------
+  var liveList = $("liveList"), liveEmpty = $("liveEmpty");
+  function liveCard(c) {
+    var a = el("article", "event");
+    a.appendChild(el("div", "thumb", "●"));
+    var mid = document.createElement("div");
+    var h = el("h3");
+    var link = el("a", null, c.name);
+    link.href = "https://www.twitch.tv/" + encodeURIComponent(c.login);
+    link.target = "_blank"; link.rel = "noopener noreferrer";
+    h.appendChild(link);
+    mid.appendChild(h);
+    mid.appendChild(el("p", null, (c.title || "Sem título") + " • " + c.viewers + " espectadores" + (c.language ? " • " + c.language.toUpperCase() : "")));
+    a.appendChild(mid);
+    var b = el("button", "watch", "MATEI");
+    b.type = "button";
+    b.addEventListener("click", function () { pickChannel(c.login); });
+    a.appendChild(b);
+    return a;
+  }
+  function pickChannel(login) {
+    $("kChannel").value = login;
+    if (!$("kKiller").value.trim() && currentNick) $("kKiller").value = currentNick;
+    $("registrar").scrollIntoView({ behavior: "smooth", block: "start" });
+    ($("kKiller").value.trim() ? $("kBtn") : $("kKiller")).focus();
+    $("kMsg").textContent = "Canal " + login + " preenchido. Confira o horário e clique em REGISTRAR ABATE.";
+  }
+  function loadLive() {
+    api("/api/live").then(function (res) {
+      liveList.textContent = "";
+      liveSet = {};
+      if (!res.available) {
+        liveEmpty.hidden = false;
+        liveEmpty.textContent = "A lista de streamers ao vivo não está disponível agora.";
+        return;
+      }
+      res.channels.forEach(function (c) { liveSet[c.login] = true; liveList.appendChild(liveCard(c)); });
+      $("liveSub").textContent = res.count + " streamer(s) ao vivo na categoria " + (res.game || "ROB RUN") + ". Clique em MATEI no que você derrubou.";
+      liveEmpty.hidden = res.count > 0;
+      if (!res.count) liveEmpty.textContent = "Ninguém está transmitindo o ROB RUN neste momento.";
+      markAll();
+    }).catch(function (e) {
+      liveEmpty.hidden = false;
+      liveEmpty.textContent = "Não foi possível carregar os streamers ao vivo. " + e.message;
+    });
+  }
+  $("liveRefresh").addEventListener("click", loadLive);
+
   function showEmpty(msg) { feedEmpty.textContent = msg; feedEmpty.hidden = false; }
 
   function loadStats() {
@@ -72,14 +138,14 @@
   function loadFeed(append) {
     var t = ++token;
     moreBtn.hidden = true;
-    api("/api/moments?limit=" + PAGE + (append && lastId ? "&before=" + lastId : "")).then(function (res) {
+    api("/api/feed?limit=" + PAGE + (append && lastAt ? "&before=" + encodeURIComponent(lastAt) : "")).then(function (res) {
       if (t !== token) return;
       setLive(true);
       if (!append) feedList.textContent = "";
-      res.moments.forEach(function (m) { feedList.appendChild(card(m)); });
-      if (res.moments.length) lastId = res.moments[res.moments.length - 1].id;
-      if (!feedList.children.length) showEmpty("Ainda não há momentos registrados."); else feedEmpty.hidden = true;
-      moreBtn.hidden = res.moments.length < PAGE;
+      res.items.forEach(function (m) { feedList.appendChild(card(m)); });
+      if (res.items.length) lastAt = res.items[res.items.length - 1].occurredAt;
+      if (!feedList.children.length) showEmpty("Ainda não há momentos registrados. Seja o primeiro!"); else feedEmpty.hidden = true;
+      moreBtn.hidden = res.items.length < PAGE;
     }).catch(function (err) {
       if (t !== token) return;
       setLive(false);
@@ -95,9 +161,10 @@
       if (t !== token) return;
       setLive(true);
       feedList.textContent = "";
-      res.moments.forEach(function (m) { feedList.appendChild(card(m)); });
+      res.items.forEach(function (m) { feedList.appendChild(card(m)); });
       searchResult.textContent = res.count + " momento(s) para \"" + res.nick + "\"";
-      if (!res.count) showEmpty("Nenhum momento encontrado para esse streamer."); else feedEmpty.hidden = true;
+      $("searchNote").hidden = false;
+      if (!res.count) showEmpty("Nenhum momento encontrado para esse nome."); else feedEmpty.hidden = true;
       $("feedTitle").textContent = "RESULTADOS DA PESQUISA";
       $("feed").scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function (err) {
@@ -107,7 +174,7 @@
   }
 
   function backToFeed() {
-    currentNick = ""; lastId = null; searchResult.textContent = "";
+    currentNick = ""; lastAt = null; searchResult.textContent = ""; $("searchNote").hidden = true;
     $("feedTitle").textContent = "ÚLTIMOS MOMENTOS";
     loadFeed(false);
   }
@@ -121,11 +188,56 @@
   $("q").addEventListener("input", function () { if (!this.value && currentNick) backToFeed(); });
   moreBtn.addEventListener("click", function () { loadFeed(true); });
 
-  // ---------- Painel do streamer ----------
+  // ---------- Registrar um abate (sem login) ----------
+  function syncMode() {
+    var m = $("kMode").value;
+    $("kAgoBox").hidden = m !== "ago";
+    $("kAtBox").hidden = m !== "at";
+  }
+  $("kMode").addEventListener("change", syncMode);
+  try { $("kKiller").value = localStorage.getItem("rr_killer") || ""; } catch (e) {}
+
+  $("killForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var mode = $("kMode").value, when = { mode: mode };
+    if (mode === "ago") when.minutes = Number($("kAgo").value);
+    if (mode === "at") {
+      if (!$("kAt").value) { $("kMsg").textContent = "Escolha a data e a hora."; return; }
+      when.at = new Date($("kAt").value).toISOString();
+    }
+    var killer = $("kKiller").value.trim();
+    try { localStorage.setItem("rr_killer", killer); } catch (e) {}
+    $("kBtn").disabled = true;
+    $("kMsg").textContent = "Procurando a live… (se o servidor estava dormindo, pode levar até 1 minuto)";
+    $("kResult").textContent = "";
+    api("/api/kills", {
+      method: "POST",
+      json: { killer: killer, channel: $("kChannel").value, when: when, website: $("kWebsite").value }
+    }).then(function (r) {
+      if (r.saved) {
+        $("kMsg").textContent = "Abate registrado!";
+        $("kResult").appendChild(card(r.item));
+        loadStats(); backToFeed();
+      } else if (r.reason === "duplicate") {
+        $("kMsg").textContent = "Esse abate já foi registrado há pouco.";
+      } else {
+        $("kMsg").textContent = "Não foi possível registrar.";
+      }
+    }).catch(function (e) {
+      $("kMsg").textContent = e.message;
+    }).finally(function () { $("kBtn").disabled = false; });
+  });
+
+  // ---------- Painel do streamer (opcional) ----------
   function renderMine(list) {
     var box = $("myList");
     box.textContent = "";
-    list.forEach(function (m) { box.appendChild(card(m)); });
+    list.forEach(function (m) {
+      box.appendChild(card({
+        type: "death", subject: m.streamer.name, label: m.label, channel: { login: m.streamer.login, name: m.streamer.name },
+        occurredAt: m.occurredAt, offsetSeconds: m.offsetSeconds, clipUrl: m.clipUrl
+      }));
+    });
     if (!list.length) box.appendChild(el("p", "hint", "Nenhum momento seu ainda."));
   }
 
@@ -165,7 +277,7 @@
     api("/api/me/test", { method: "POST" }).then(function (r) {
       if (r.saved) {
         $("testMsg").textContent = "Momento salvo!";
-        loadMe(); loadStats(); loadFeed(false);
+        loadMe(); loadStats(); backToFeed();
       } else if (r.reason === "offline") {
         $("testMsg").textContent = "Você precisa estar ao vivo na Twitch para registrar um momento.";
       } else {
@@ -179,6 +291,9 @@
 
   if (/[?&]erro=login/.test(location.search)) searchResult.textContent = "Não foi possível entrar com a Twitch. Tente de novo.";
 
+  syncMode();
+  loadLive();
+  setInterval(loadLive, 60000);
   loadStats();
   loadFeed(false);
   loadMe();
