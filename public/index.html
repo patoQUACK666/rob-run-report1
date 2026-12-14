@@ -3,11 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ROB RUN REPORT — O momento exato do abate na live</title>
+<title>robrun.report — O momento exato do abate na live</title>
+<meta name="description" content="robrun.report: registre abates no ROB RUN e abra o vídeo da live no ponto exato. O pato viu tudo.">
+<meta name="theme-color" content="#0b0d10">
+<meta property="og:title" content="robrun.report — O pato viu tudo">
+<meta property="og:description" content="Pesquise jogadores e streamers do ROB RUN e abra o momento exato na live.">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <style>
-:root{--bg:#0b0d10;--panel:#12161b;--panel2:#181e25;--line:#29313a;--muted:#8e9aa7;--text:#edf2f6;--accent:#e64b3c;--accent2:#ff705d;--green:#55d68b}
+:root{--bg:#0b0d10;--panel:#12161b;--panel2:#181e25;--line:#29313a;--muted:#8e9aa7;--text:#edf2f6;--accent:#ffc933;--accent2:#ffd75e;--danger:#e64b3c;--green:#55d68b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% -20%,#6b292322,transparent 55%),linear-gradient(135deg,transparent 60%,#e64b3c08)}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% -20%,#6b551833,transparent 55%),linear-gradient(135deg,transparent 60%,#ffc93308)}
 .wrap{max-width:1180px;margin:auto;padding:0 26px;position:relative}
 header{height:76px;border-bottom:1px solid #ffffff12;background:#0b0d10eF}
 .nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:24px}
@@ -15,13 +20,13 @@ header{height:76px;border-bottom:1px solid #ffffff12;background:#0b0d10eF}
 .mark{width:34px;height:34px;border:2px solid var(--accent);display:grid;place-items:center;transform:skew(-9deg);color:var(--accent);font-size:17px;font-weight:1000}
 .brand span small{display:block;font-size:9px;letter-spacing:3.5px;color:var(--muted);margin-top:3px}
 .links{display:flex;gap:28px;align-items:center}.links a{color:#aab3bc;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:.5px}.links a.active,.links a:hover{color:#fff}
-.actions{display:flex;gap:10px}.btn{border:1px solid var(--line);background:#171c22;color:#e9edf1;padding:10px 15px;border-radius:4px;font-weight:800;font-size:11px;letter-spacing:.7px;text-decoration:none}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.hero{padding:76px 0 42px;text-align:center}.eyebrow{font-size:10px;letter-spacing:4px;color:var(--accent2);font-weight:900}.hero h1{font-size:clamp(34px,5vw,57px);letter-spacing:-1.8px;line-height:1.04;margin:17px 0 13px;font-weight:950}.hero h1 em{font-style:normal;color:var(--accent)}.hero p{color:var(--muted);font-size:14px;margin:0 auto 30px;max-width:590px;line-height:1.7}
-.searchbox{max-width:730px;margin:auto;display:flex;padding:6px;background:#151a20;border:1px solid #303943;border-radius:5px;box-shadow:0 18px 65px #0008}.searchbox input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;padding:14px 15px;font-size:14px}.searchbox input::placeholder{color:#74808c}.searchbox button{border:0;border-radius:3px;background:var(--accent);color:#fff;padding:0 25px;font-size:11px;font-weight:900;letter-spacing:1px;cursor:pointer}
+.actions{display:flex;gap:10px}.btn{border:1px solid var(--line);background:#171c22;color:#e9edf1;padding:10px 15px;border-radius:4px;font-weight:800;font-size:11px;letter-spacing:.7px;text-decoration:none}.btn.primary{background:var(--accent);border-color:var(--accent);color:#14181d}
+.hero{padding:76px 0 42px;text-align:center}.eyebrow{font-size:10px;letter-spacing:4px;color:var(--accent2);font-weight:900}.hero h1{font-size:clamp(34px,5vw,57px);letter-spacing:-1.8px;line-height:1.04;margin:17px 0 13px;font-weight:950}.hero h1 em{font-style:normal;background:linear-gradient(90deg,#ffc933,#ff8a1f);-webkit-background-clip:text;background-clip:text;color:transparent}.hero p{color:var(--muted);font-size:14px;margin:0 auto 30px;max-width:590px;line-height:1.7}
+.searchbox{max-width:730px;margin:auto;display:flex;padding:6px;background:#151a20;border:1px solid #303943;border-radius:5px;box-shadow:0 18px 65px #0008}.searchbox input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;padding:14px 15px;font-size:14px}.searchbox input::placeholder{color:#74808c}.searchbox button{border:0;border-radius:3px;background:var(--accent);color:#14181d;padding:0 25px;font-size:11px;font-weight:900;letter-spacing:1px;cursor:pointer}
 .platforms{display:flex;justify-content:center;gap:9px;margin-top:18px;flex-wrap:wrap}.tag{border:1px solid #303943;color:#9ca7b1;padding:7px 11px;border-radius:3px;font-size:10px;font-weight:800;letter-spacing:.7px}.tag b{color:#fff;margin-right:5px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 42px}.stat{background:linear-gradient(135deg,#171c22,#11151a);border:1px solid var(--line);padding:17px 20px;border-radius:4px}.stat strong{font-size:23px;display:block}.stat span{font-size:10px;color:var(--muted);letter-spacing:1.4px;font-weight:800}
 .sectionhead{display:flex;align-items:end;justify-content:space-between;margin:36px 0 15px}.sectionhead h2{font-size:17px;margin:0;letter-spacing:.3px}.sectionhead p{font-size:11px;color:var(--muted);margin:6px 0 0}.live{color:var(--green);font-size:10px;font-weight:900;letter-spacing:1px}.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px;box-shadow:0 0 12px var(--green)}
-.feed{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.event{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:4px;transition:.2s}.event:hover{border-color:#59636e;transform:translateY(-2px)}.thumb{height:66px;background:linear-gradient(135deg,#40211f,#1a2027 65%);display:grid;place-items:center;color:#ff8b7c;font-size:24px;font-weight:900;border:1px solid #ffffff12}.event h3{margin:0 0 6px;font-size:13px}.event h3 span{color:var(--accent2)}.event p{margin:0;color:var(--muted);font-size:10px;line-height:1.7}.event time{display:block;color:#dce2e8;font-size:10px;font-weight:800;margin-top:5px}.watch{border:1px solid #4b3030;color:#ff8b7c;text-decoration:none;padding:9px 10px;border-radius:3px;font-size:9px;font-weight:900;white-space:nowrap}
+.feed{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.event{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:4px;transition:.2s}.event:hover{border-color:#59636e;transform:translateY(-2px)}.thumb{height:66px;background:linear-gradient(135deg,#3a2f12,#1a2027 65%);display:grid;place-items:center;color:#ffc933;font-size:24px;font-weight:900;border:1px solid #ffffff12}.event h3{margin:0 0 6px;font-size:13px}.event h3 span{color:var(--accent2)}.event p{margin:0;color:var(--muted);font-size:10px;line-height:1.7}.event time{display:block;color:#dce2e8;font-size:10px;font-weight:800;margin-top:5px}.watch{border:1px solid #4b4022;color:#ffd75e;text-decoration:none;padding:9px 10px;border-radius:3px;font-size:9px;font-weight:900;white-space:nowrap}
 .note{margin:18px 0 45px;padding:12px 15px;border-left:2px solid #d99b47;background:#d99b470d;color:#aeb7c0;font-size:10px;line-height:1.6}
 footer{border-top:1px solid #ffffff12;padding:24px 0 35px;color:#68737e;font-size:10px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
 @media(max-width:760px){.links{display:none}.hero{padding-top:54px}.stats{grid-template-columns:1fr}.feed{grid-template-columns:1fr}.event{grid-template-columns:60px 1fr}.watch{grid-column:2;justify-self:start}.thumb{height:58px}.searchbox button{padding:0 14px}.wrap{padding:0 16px}}
@@ -29,18 +34,24 @@ footer{border-top:1px solid #ffffff12;padding:24px 0 35px;color:#68737e;font-siz
 .more{display:block;margin:18px auto 0;cursor:pointer}.more[hidden]{display:none}.hint{color:#9ca7b1;font-size:11px;margin-top:10px;min-height:14px}.event time{color:#dce2e8}
 .formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.formgrid label{display:block;font-size:10px;letter-spacing:1.4px;color:var(--muted);font-weight:800;margin-bottom:6px}.formgrid input,.formgrid select{width:100%;background:#0b0d10;border:1px solid #303943;color:#fff;padding:11px 12px;border-radius:3px;font-size:13px}[hidden]{display:none!important}@media(max-width:760px){.formgrid{grid-template-columns:1fr}}
 .badge{color:var(--green);font-weight:800;letter-spacing:.6px}button.watch{background:transparent;cursor:pointer;font-family:inherit}.event h3 a{color:inherit;text-decoration:none}.event h3 a:hover{text-decoration:underline}
-.playerbox{margin-bottom:18px}.ptabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.ptabs .btn{cursor:pointer;font-family:inherit}.ptabs .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}.pframe{position:relative;width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:4px;overflow:hidden}.pframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.btns{display:flex;flex-direction:column;gap:6px}
+.playerbox{margin-bottom:18px}.ptabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.ptabs .btn{cursor:pointer;font-family:inherit}.ptabs .btn.on{background:var(--accent);border-color:var(--accent);color:#14181d}.pframe{position:relative;width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:4px;overflow:hidden}.pframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.btns{display:flex;flex-direction:column;gap:6px}
+.brand{text-decoration:none;color:inherit}.brand img{width:46px;height:46px;display:block}.brand .name{font-size:20px;letter-spacing:.2px;line-height:1.1}.brand .name b{color:var(--accent);font-weight:900}
+.herologo{display:block;width:136px;height:136px;margin:0 auto 10px;filter:drop-shadow(0 14px 38px #ffc9332e);animation:bob 4s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.herologo{animation:none}}
+.live{color:var(--green)}.btn:hover{border-color:#59636e}.btn.primary:hover{filter:brightness(1.08)}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
- <div class="brand"><div class="mark">R</div><span>ROB RUN REPORT<small>STREAMER MOMENTS TRACKER</small></span></div>
+ <a class="brand" href="#"><img src="logo.svg" alt="" width="46" height="46"><span class="name">robrun<b>.report</b><small>O PATO VIU TUDO</small></span></a>
  <nav class="links"><a class="active" href="#">INÍCIO</a><a href="#aovivo">AO VIVO</a><a href="#feed">ÚLTIMOS MOMENTOS</a><a href="#registrar">REGISTRAR ABATE</a><a href="#como-funciona">COMO FUNCIONA</a></nav>
  <div class="actions"><a class="btn primary" id="loginBtn" href="/auth/twitch/login">ÁREA DO STREAMER</a></div>
 </div></header>
 <main class="wrap">
 <section class="hero">
- <div class="eyebrow">ROB RUN • STREAMER TRACKER</div>
+ <img class="herologo" src="logo.svg" alt="Pato mascote do robrun.report" width="136" height="136">
+ <div class="eyebrow">ROB RUN • O PATO VIU TUDO</div>
  <h1>O MOMENTO EXATO<br>DO <em>ABATE</em> NA LIVE</h1>
  <p>Matou um streamer no ROB RUN? Registre o abate e o link abre o vídeo da live no ponto certo. Pesquise pelo nome da conta do jogador ou pelo canal do streamer.</p>
  <form class="searchbox" id="searchForm">
@@ -98,3 +109,23 @@ footer{border-top:1px solid #ffffff12;padding:24px 0 35px;color:#68737e;font-siz
  <div class="stat" style="margin-bottom:12px">
   <span>CHAVE DO STREAMER</span>
   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+   <input id="keyBox" readonly placeholder="Clique em gerar chave" style="flex:1;min-width:220px;background:#0b0d10;border:1px solid #303943;color:#fff;padding:11px 12px;border-radius:3px;font-size:12px">
+   <button class="btn primary" id="keyBtn" type="button">GERAR CHAVE</button>
+   <button class="btn" id="copyBtn" type="button" hidden>COPIAR</button>
+  </div>
+  <div class="hint" id="keyMsg">A chave aparece só uma vez. Gerar outra invalida a anterior.</div>
+ </div>
+ <div class="stat">
+  <span>TESTAR</span>
+  <div style="margin-top:10px"><button class="btn" id="testBtn" type="button">SIMULAR UMA MORTE AGORA</button></div>
+  <div class="hint" id="testMsg">Registra um momento de teste na sua live atual.</div>
+ </div>
+ <div class="sectionhead"><div><h2>MEUS ÚLTIMOS MOMENTOS</h2></div></div>
+ <div class="feed" id="myList"></div>
+</section>
+<section id="como-funciona" class="note"><b>COMO FUNCIONA:</b> o jogador informa o nome da conta, o canal do streamer e quando o abate aconteceu. O site confere na Twitch se o canal estava ao vivo, calcula o ponto exato na gravação e guarda o link. Quem pesquisar o nome do jogador ou do streamer vê os momentos, e o vídeo é a prova. O jogo não informa quem matou quem, então cada abate depende do que o jogador registra.</section>
+<section id="conectar" class="sectionhead"><div><h2>É STREAMER? CONFIRME SUAS MORTES</h2><p>Opcional: entre com a Twitch para registrar as suas próprias mortes automaticamente. Quem só quer registrar abates não precisa disso.</p></div><a class="btn primary" href="/auth/twitch/login" id="loginBtn2">ENTRAR COM A TWITCH</a></section>
+</main>
+<footer><div class="wrap foot"><span>© 2026 robrun.report • PROJETO INDEPENDENTE</span><span>Não afiliado à Kefir ou às plataformas de streaming.</span></div></footer>
+<script src="app.js"></script>
+</body></html>
